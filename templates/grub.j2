@@ -1,5 +1,39 @@
-GRUB_DEFAULT={{ grub_default }}
-GRUB_TIMEOUT={{ grub_timeout }}
-GRUB_DISTRIBUTOR={{ grub_distributor }}
-GRUB_CMDLINE_LINUX_DEFAULT="{{ grub_cmdline_linux_default | join(' ') }}"
-GRUB_CMDLINE_LINUX="{{ grub_cmdline_linux | join(' ') }}"
+{# Only the variables of the role are changed: the other lines of the file (GRUB_ENABLE_BLSCFG...) are kept #}
+{% set lines = (__grub_current.content | default('') | b64decode).splitlines() %}
+{% set boot = (__grub_running.content | default('') | b64decode).split() if ansible_facts.os_family == 'RedHat' else [] %}
+{% set new = {'GRUB_DEFAULT': grub_default, 'GRUB_TIMEOUT': grub_timeout, 'GRUB_DISTRIBUTOR': grub_distributor} %}
+{% set ns = namespace(old=[], done=[], extra=[]) %}
+{% if ansible_facts.os_family == 'RedHat' and lines | select('match', 'GRUB_ENABLE_BLSCFG=') | list | length == 0 %}
+{%   set _ = new.update({'GRUB_ENABLE_BLSCFG': 'true'}) %}
+{% endif %}
+{% for key, options in [('GRUB_CMDLINE_LINUX_DEFAULT', grub_cmdline_linux_default), ('GRUB_CMDLINE_LINUX', grub_cmdline_linux)] %}
+{%   set line = lines | select('match', key ~ '=') | list | last | default('') %}
+{%   set current = (line | regex_replace('^[A-Z_]+=', '') | trim | regex_replace('^([\'"])(.*)\\1$', '\\2')).split() %}
+{%   set base = options if options | length > 0 else current %}
+{%   set ns.old = ns.old + base %}
+{%   if key == 'GRUB_CMDLINE_LINUX' %}
+{#     Without these options of the running system, it may not boot any more #}
+{%     set names = ns.old | map('regex_replace', '=.*', '') | list %}
+{%     for option in boot | unique | select('match', 'rd[.]|resume=|crashkernel=') %}
+{%       if option not in ns.old and (option.startswith('rd.') or option.split('=')[0] not in names) %}
+{%         set ns.extra = ns.extra + [option] %}
+{%       endif %}
+{%     endfor %}
+{%   endif %}
+{%   set wanted = base + ns.extra %}
+{%   if options | length > 0 or wanted != current or line == '' %}
+{%     set _ = new.update({key: '"' ~ wanted | join(' ') ~ '"'}) %}
+{%   endif %}
+{% endfor %}
+{% for line in lines %}
+{%   set key = line.split('=')[0] %}
+{%   if key not in new %}
+{{ line }}
+{%   elif key not in ns.done %}
+{%     set ns.done = ns.done + [key] %}
+{{ key }}={{ new[key] }}
+{%   endif %}
+{% endfor %}
+{% for key in new if key not in ns.done %}
+{{ key }}={{ new[key] }}
+{% endfor %}

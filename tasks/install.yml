@@ -1,8 +1,35 @@
 ---
+- name: "Check if grub is installed"
+  ansible.builtin.stat:
+    path: "/usr/sbin/{{ 'grub2-mkconfig' if ansible_facts.os_family == 'RedHat' else 'update-grub' }}"
+    get_checksum: false
+  register: _grub_tool
+
 - name: "Install required packages"
   ansible.builtin.package:
     name: "{{ grub_packages }}"
     state: present
+  when: not _grub_tool.stat.exists
+
+# EL8 is the only one with a grub.cfg to generate on the EFI partition, in a folder named after the distribution
+- name: "EL8 | Check if the host boots in UEFI"
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    get_checksum: false
+  loop: ["/sys/firmware/efi", "/etc/grub2-efi.cfg"]
+  register: __grub_efi
+  when:
+    - ansible_facts.os_family == 'RedHat'
+    - ansible_facts.distribution_major_version | int == 8
+
+- name: "EL8 | Use the UEFI configuration"
+  ansible.builtin.set_fact:
+    grub_boot_path: "{{ __grub_efi.results[1].stat.lnk_source }}"
+    grub_boot_mode: "uefi"
+  when:
+    - __grub_efi.results[0].stat.exists | default(false)
+    - __grub_efi.results[1].stat.islnk | default(false)
+    - grub_boot_path == '/boot/grub/grub.cfg'
 
 - name: "Check if grub.cfg path exists"
   ansible.builtin.stat:
@@ -27,6 +54,23 @@
       Il sera généré par le handler 'Update grub' en fin de rôle ;
       la tâche de sécurisation des permissions sera ignorée ce run.
   when: not _grub_cfg_check_final.stat.exists
+
+- name: "Check if the default file exists"
+  ansible.builtin.stat:
+    path: "{{ grub_default_path }}"
+    get_checksum: false
+  register: __grub_default
+
+- name: "Read the current configuration"
+  ansible.builtin.slurp:
+    src: "{{ grub_default_path }}"
+  register: __grub_current
+  when: __grub_default.stat.exists
+
+- name: "Read the options of the running kernel"
+  ansible.builtin.slurp:
+    src: /proc/cmdline
+  register: __grub_running
 
 - name: "Deploy /etc/default/grub from template"
   ansible.builtin.template:

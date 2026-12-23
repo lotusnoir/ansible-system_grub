@@ -49,8 +49,8 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `grub_default` | `0` | Index of the default menu entry (`GRUB_DEFAULT`). |
 | `grub_timeout` | `2` | Seconds the menu is displayed before booting the default entry (`GRUB_TIMEOUT`). |
 | `grub_distributor` | `` `( . /etc/os-release; echo ${NAME:-Ubuntu} ) 2>/dev/null \|\| echo Ubuntu` `` | Shell expression evaluated by `grub-mkconfig` to build menu titles (`GRUB_DISTRIBUTOR`). |
-| `grub_cmdline_linux_default` | List of hardening parameters (`apparmor=1`, `iommu=force`, `mds=full,nosmt`, `pti=on`, `slab_nomerge=yes`, `spectre_v2=on`, ...) | Parameters applied to normal boot entries only (`GRUB_CMDLINE_LINUX_DEFAULT`). |
-| `grub_cmdline_linux` | `[]` | Parameters applied to all entries including recovery mode (`GRUB_CMDLINE_LINUX`). Kept minimal on purpose so `fsck.mode=force`/`mce=0` don't interfere with manual recovery. |
+| `grub_cmdline_linux_default` | `[]` | Parameters applied to normal boot entries only (`GRUB_CMDLINE_LINUX_DEFAULT`). They replace the existing ones. Empty: the existing ones are kept (`[""]` removes them). |
+| `grub_cmdline_linux` | `[]` | Parameters applied to all entries including recovery mode (`GRUB_CMDLINE_LINUX`). They replace the existing ones. Empty: the existing ones are kept. Kept minimal on purpose so `fsck.mode=force`/`mce=0` don't interfere with manual recovery. |
 
 ### Boot loader password
 
@@ -72,12 +72,18 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `grub_sec_bootloader` | `false` | Restrict `grub.cfg` permissions to `0600` (root-only read). Applied before the pending `Update grub` handler runs, so a regeneration may reset it until the next run. |
 | `grub_reboot` | `false` | Reboot the host after GRUB has been updated. |
 | `grub_boot_mode` | auto-detected (`bios`/`uefi`) | Internal fact, not meant to be overridden — detected from `/boot/efi` + `grub-efi-*` package presence, with BIOS fallback if the expected `grub.cfg` is not found. |
-| `grub_boot_path` | auto-detected (e.g. `/boot/grub/grub.cfg`, `/boot/efi/EFI/debian/grub.cfg`, `/boot/grub2/grub.cfg`) | Internal fact, resolved from `_grub_cfg_path[grub_boot_mode][distribution]`. |
+| `grub_boot_path` | auto-detected (`/boot/grub/grub.cfg`, `/boot/grub2/grub.cfg`, or the target of `/etc/grub2-efi.cfg` on RedHat 8 in UEFI) | Internal fact, resolved from `_grub_cfg_path[grub_boot_mode][distribution]`. |
 
 `_grub_validation`, `_grub_cfg_path` and `_grub_update_cmd` are internal, OS-specific lookup tables loaded from `vars/main.yml` (validation command for `grub.cfg`/`grub.d` scripts, `grub.cfg` path per boot mode and distribution, and the `update-grub`/`grub2-mkconfig` command to run) — they are not meant to be overridden directly. Note: `/etc/default/grub` itself is validated with `/bin/sh -n` (plain shell syntax), not `grub-script-check`, since it is sourced as a shell file, not written in GRUB's own scripting language.
 
 ### Notes
 
+> The lines of `/etc/default/grub` which do not match a variable of the role (`GRUB_ENABLE_BLSCFG`, `GRUB_TERMINAL`, ...) are kept.
+>
+> RedHat family: the `rd.*`, `resume=` and `crashkernel=` options of the running kernel are always kept in `GRUB_CMDLINE_LINUX`, a host may not boot without them. To change one of the last two, put it in `grub_cmdline_linux`.
+>
+> RedHat 9 and later: `grub2-mkconfig` runs with `--update-bls-cmdline`, so that the options also apply to the kernels already installed. Test on one host before a large deployment.
+>
 > `grub_cmdline_linux` is intentionally kept separate from `grub_cmdline_linux_default` so hardening parameters (`fsck.mode=force`, `mce=0`, ...) don't get applied to recovery mode, where they could trigger unwanted filesystem repairs or hide hardware diagnostics.
 >
 > `grub_superuser_password_hash` must always be stored via Ansible Vault, never committed in clear text.
@@ -94,7 +100,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 /etc/grub.d/01_password        (if grub_add_filed defines it)
 /etc/grub.d/<custom files>      (as defined in grub_add_filed)
 /boot/grub/grub.cfg             (BIOS, Debian family) or /boot/grub2/grub.cfg (RedHat family)
-/boot/efi/EFI/<distro>/grub.cfg (UEFI)
+/boot/efi/EFI/<distro>/grub.cfg (UEFI, RedHat 8 only)
 
 ```
 

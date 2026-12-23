@@ -25,5 +25,8 @@ _grub_cfg_path:
 _grub_update_cmd:
   Debian: "update-grub"
   Ubuntu: "update-grub"
-  RedHat: "grub2-mkconfig -o {{ grub_boot_path }}"
+  # Since EL9, the kernel options are not applied to the existing kernels without --update-bls-cmdline
+  RedHat: >-
+    /bin/sh -c "grub2-mkconfig -o {{ grub_boot_path }}
+    $(grep -qs -e --update-bls-cmdline /usr/sbin/grub2-mkconfig && echo --update-bls-cmdline)"
   default: "update-grub"
