@@ -1,7 +1,11 @@
 {# Only the variables of the role are changed: the other lines of the file (GRUB_ENABLE_BLSCFG...) are kept #}
 {% set lines = (__grub_current.content | default('') | b64decode).splitlines() %}
-{% set boot = (__grub_running.content | default('') | b64decode).split() if ansible_facts.os_family == 'RedHat' else [] %}
-{% set new = {'GRUB_DEFAULT': grub_default, 'GRUB_TIMEOUT': grub_timeout, 'GRUB_DISTRIBUTOR': grub_distributor} %}
+{# On Debian, only when the options are replaced: the existing ones are kept otherwise #}
+{% set redhat = ansible_facts.os_family == 'RedHat' %}
+{% set boot = (__grub_running.content | default('') | b64decode).split() if redhat or (grub_cmdline_linux + grub_cmdline_linux_default) | length > 0 else [] %}
+{% set needed = 'net[.]ifnames=|biosdevname=|console=|ip=|ifname=|nameserver=|netroot=|rootflags=|boot=|fips=' ~ ('|rd[.]|resume=|crashkernel=' if redhat else '') %}
+{% set default = grub_default | string %}
+{% set new = {'GRUB_DEFAULT': default if default is match('^[\w.-]+$') else '"' ~ default ~ '"', 'GRUB_TIMEOUT': grub_timeout, 'GRUB_DISTRIBUTOR': grub_distributor} %}
 {% set ns = namespace(old=[], done=[], extra=[]) %}
 {% if ansible_facts.os_family == 'RedHat' and lines | select('match', 'GRUB_ENABLE_BLSCFG=') | list | length == 0 %}
 {%   set _ = new.update({'GRUB_ENABLE_BLSCFG': 'true'}) %}
@@ -12,9 +16,9 @@
 {%   set base = options if options | length > 0 else current %}
 {%   set ns.old = ns.old + base %}
 {%   if key == 'GRUB_CMDLINE_LINUX' %}
-{#     Without these options of the running system, it may not boot any more #}
+{#     Without these options of the running system, it may not boot any more or lose its network #}
 {%     set names = ns.old | map('regex_replace', '=.*', '') | list %}
-{%     for option in boot | unique | select('match', 'rd[.]|resume=|crashkernel=') %}
+{%     for option in boot | unique | select('match', needed) %}
 {%       if option not in ns.old and (option.startswith('rd.') or option.split('=')[0] not in names) %}
 {%         set ns.extra = ns.extra + [option] %}
 {%       endif %}

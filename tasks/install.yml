@@ -84,12 +84,49 @@
   notify:
     - Update grub
 
+# The files of this folder are read after /etc/default/grub and win over it, those of the cloud images for example
+- name: "DEBIAN | Look for files which override the configuration"
+  ansible.builtin.shell: >-
+    set -o pipefail;
+    grep -lE '^[[:space:]]*(export )?({{ __grub_keys | join('|') }})=' /etc/default/grub.d/*.cfg 2>/dev/null
+    | grep -v '/99-ansible.cfg$' || true
+  args:
+    executable: /bin/bash
+  register: __grub_overrides
+  changed_when: false
+  check_mode: false
+  when: ansible_facts.os_family == 'Debian'
+  vars: &grub_keys
+    __grub_keys: >-
+      {{ ['GRUB_DEFAULT', 'GRUB_TIMEOUT', 'GRUB_DISTRIBUTOR']
+         + (['GRUB_CMDLINE_LINUX_DEFAULT'] if grub_cmdline_linux_default | length > 0 else [])
+         + (['GRUB_CMDLINE_LINUX'] if grub_cmdline_linux | length > 0 else []) }}
+
+- name: "DEBIAN | Read the deployed configuration"
+  ansible.builtin.slurp:
+    src: "{{ grub_default_path }}"
+  register: __grub_deployed
+  when: __grub_overrides.stdout | default('') | length > 0
+
+- name: "DEBIAN | Give priority to the configuration of the role"
+  ansible.builtin.template:
+    src: 99-ansible.cfg.j2
+    dest: /etc/default/grub.d/99-ansible.cfg
+    owner: root
+    group: root
+    mode: "0644"
+  when: __grub_overrides.stdout | default('') | length > 0
+  vars: *grub_keys
+  notify:
+    - Update grub
+
 - name: "Add content on grub.d config files"
   ansible.builtin.blockinfile:
     path: "/etc/grub.d/{{ item.file }}"
     block: "{{ item.value }}"
     create: true
-    mode: "0755"
+    # Can hold the hash of the password
+    mode: "{{ item.mode | default('0700') }}"
   with_items:
     - "{{ grub_add_filed }}"
   when:

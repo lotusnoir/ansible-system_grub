@@ -43,8 +43,10 @@
         grub_add_filed:
           - file: 01_passwd
             value: |
+              cat <<'EOF'
               set superusers="{{ grub_superuser_name }}"
               password_pbkdf2 {{ grub_superuser_name }} {{ grub_superuser_password_hash }}
+              EOF
           - file: 10_linux
             regex: (CLASS="--class gnu-linux --class gnu --class os)(")
             value: \1 --unrestricted\2

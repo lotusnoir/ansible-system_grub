@@ -1,0 +1,4 @@
+{{ ansible_managed | comment }}
+{% for line in (__grub_deployed.content | b64decode).splitlines() if line.split('=')[0] in __grub_keys %}
+{{ line }}
+{% endfor %}

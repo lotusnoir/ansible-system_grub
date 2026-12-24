@@ -24,3 +24,19 @@
           GRUB_CMDLINE_LINUX="rd.lvm.lv=vg/root crashkernel=auto"
         mode: '0644'
       when: ansible_facts.os_family == 'RedHat'
+
+    - name: Create the folder of the additional files
+      ansible.builtin.file:
+        path: /etc/default/grub.d
+        state: directory
+        mode: '0755'
+      when: ansible_facts.os_family == 'Debian'
+
+    - name: Create the file of the cloud images
+      ansible.builtin.copy:
+        dest: /etc/default/grub.d/50-cloudimg-settings.cfg
+        content: |
+          GRUB_TIMEOUT=0
+          GRUB_CMDLINE_LINUX_DEFAULT="console=tty1 console=ttyS0"
+        mode: '0644'
+      when: ansible_facts.os_family == 'Debian'

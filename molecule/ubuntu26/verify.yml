@@ -27,3 +27,17 @@
       ansible.builtin.command:
         argv: [grep, -qE, '^set superusers="root"', /etc/grub.d/01_passwd]
       changed_when: false
+
+    # As grub-mkconfig does: the output of the script goes to grub.cfg
+    - name: Check the script of the password works
+      ansible.builtin.command: 'sh /etc/grub.d/01_passwd'
+      register: __script
+      changed_when: false
+      failed_when: __script.rc != 0 or 'password_pbkdf2 root' not in __script.stdout
+
+    - name: Check the files of the cloud images do not win
+      ansible.builtin.shell: '. /etc/default/grub; for f in /etc/default/grub.d/*.cfg; do . "$f"; done; echo "$GRUB_TIMEOUT $GRUB_CMDLINE_LINUX_DEFAULT"'
+      register: __effective
+      changed_when: false
+      failed_when: not __effective.stdout.startswith('2 ipv6.disable=1')
+      when: ansible_facts.os_family == 'Debian'

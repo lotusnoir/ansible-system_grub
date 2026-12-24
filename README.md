@@ -31,6 +31,23 @@ none
 | OracleLinux | 8, 9, 10 |
 | RedHat | 8, 9, 10 |
 
+## Benchmark
+
+Mean time spent in the role during its CI tests, in a container. The second run has nothing to change.
+
+| Distribution | First run | Second run | Tests |
+|--------------|----------:|-----------:|------:|
+| debian11 | 40.3 s | 17.4 s | 1 |
+| debian12 | 41.8 s | 17.0 s | 1 |
+| debian13 | 37.7 s | 14.7 s | 1 |
+| oraclelinux10 | 21.1 s | 8.9 s | 1 |
+| oraclelinux8 | 33.8 s | 6.0 s | 1 |
+| oraclelinux9 | 29.8 s | 6.6 s | 1 |
+| redhat10 | 22.9 s | 6.5 s | 1 |
+| redhat8 | 27.6 s | 6.9 s | 1 |
+| redhat9 | 39.5 s | 17.4 s | 1 |
+| **Mean** | **32.7 s** | **11.3 s** | 9 |
+
 ## Role variables
 
 See [variables](/defaults/main.yml) for the full list with raw defaults.
@@ -46,7 +63,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 | Variable | Default | Description |
 |----------|---------|--------------|
-| `grub_default` | `0` | Index of the default menu entry (`GRUB_DEFAULT`). |
+| `grub_default` | `0`, `saved` on the RedHat family | Index or title of the default menu entry (`GRUB_DEFAULT`). `saved`: the kernel chosen by the system or with `grubby --set-default`. |
 | `grub_timeout` | `2` | Seconds the menu is displayed before booting the default entry (`GRUB_TIMEOUT`). |
 | `grub_distributor` | `` `( . /etc/os-release; echo ${NAME:-Ubuntu} ) 2>/dev/null \|\| echo Ubuntu` `` | Shell expression evaluated by `grub-mkconfig` to build menu titles (`GRUB_DISTRIBUTOR`). |
 | `grub_cmdline_linux_default` | `[]` | Parameters applied to normal boot entries only (`GRUB_CMDLINE_LINUX_DEFAULT`). They replace the existing ones. Empty: the existing ones are kept (`[""]` removes them). |
@@ -80,7 +97,11 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 > The lines of `/etc/default/grub` which do not match a variable of the role (`GRUB_ENABLE_BLSCFG`, `GRUB_TERMINAL`, ...) are kept.
 >
-> RedHat family: the `rd.*`, `resume=` and `crashkernel=` options of the running kernel are always kept in `GRUB_CMDLINE_LINUX`, a host may not boot without them. To change one of the last two, put it in `grub_cmdline_linux`.
+> Some options of the running kernel are always kept in `GRUB_CMDLINE_LINUX`, a host may not boot or lose its network without them: `net.ifnames=`, `biosdevname=`, `console=`, `ip=`, `ifname=`, `nameserver=`, `netroot=`, `rootflags=`, `boot=`, `fips=`, and on the RedHat family `rd.*`, `resume=`, `crashkernel=`. To change one of them (except `rd.*`), put it in `grub_cmdline_linux`. On the Debian family, only when one of the two lists is set.
+>
+> Debian family: the files of `/etc/default/grub.d` win over `/etc/default/grub`. When one of them sets a variable of the role (cloud images), the role writes `/etc/default/grub.d/99-ansible.cfg`.
+>
+> The files of `/etc/grub.d` are shell scripts and their output goes to `grub.cfg`: GRUB commands must be printed (`cat <<'EOF'`), otherwise `update-grub` fails.
 >
 > RedHat 9 and later: `grub2-mkconfig` runs with `--update-bls-cmdline`, so that the options also apply to the kernels already installed. Test on one host before a large deployment.
 >
@@ -97,6 +118,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 ```text
 /etc/default/grub
+/etc/default/grub.d/99-ansible.cfg (Debian family, if another file of this folder sets the same variables)
 /etc/grub.d/01_password        (if grub_add_filed defines it)
 /etc/grub.d/<custom files>      (as defined in grub_add_filed)
 /boot/grub/grub.cfg             (BIOS, Debian family) or /boot/grub2/grub.cfg (RedHat family)
@@ -135,8 +157,10 @@ Restricts menu editing, recovery mode and the GRUB console to authenticated user
     grub_add_filed:
       - file: 01_password
         value: |
+          cat <<'EOF'
           set superusers="{{ grub_superuser_name }}"
           password_pbkdf2 {{ grub_superuser_name }} {{ grub_superuser_password_hash }}
+          EOF
       - file: 10_linux
         regex: '(CLASS="--class gnu-linux --class gnu --class os)(")'
         value: '\1 --unrestricted\2'
