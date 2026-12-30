@@ -3,7 +3,8 @@
 {# On Debian, only when the options are replaced: the existing ones are kept otherwise #}
 {% set redhat = ansible_facts.os_family == 'RedHat' %}
 {% set boot = (__grub_running.content | default('') | b64decode).split() if redhat or (grub_cmdline_linux + grub_cmdline_linux_default) | length > 0 else [] %}
-{% set needed = 'net[.]ifnames=|biosdevname=|console=|ip=|ifname=|nameserver=|netroot=|rootflags=|boot=|fips=' ~ ('|rd[.]|resume=|crashkernel=' if redhat else '') %}
+{# Since EL9, crashkernel=auto does not exist any more: not kept #}
+{% set needed = 'net[.]ifnames=|biosdevname=|console=|ip=|ifname=|nameserver=|netroot=|rootflags=|boot=|fips=' ~ ('|rd[.]|resume=|crashkernel=' if redhat else '') ~ ('(?!auto)' if redhat and ansible_facts.distribution_major_version | int >= 9 else '') %}
 {% set default = grub_default | string %}
 {% set new = {'GRUB_DEFAULT': default if default is match('^[\w.-]+$') else '"' ~ default ~ '"', 'GRUB_TIMEOUT': grub_timeout, 'GRUB_DISTRIBUTOR': grub_distributor} %}
 {% set ns = namespace(old=[], done=[], extra=[]) %}
