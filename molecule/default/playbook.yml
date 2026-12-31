@@ -38,6 +38,8 @@
           - spec_store_bypass_disable=seccomp
           - spectre_v2=on
         grub_cmdline_linux: []
+        grub_cmdline_remove:
+          - ip
         grub_superuser_name: "root"
         grub_superuser_password_hash: "grub.pbkdf2.sha512.10000.5573598463B2FA5772AE90F1FD070DED373549A946DE79F0E555D349DE37E90DA4FE520063A6F5A8EB61B528F761DFE4DCA221512673EE70399B1B2BD137BE22.E32A7AC537312EB4149CA617D87F355CAA204E0E220EC2B51BD24F304CA4E4CFD24DBC978ADBEF4B11899D47AA14ECF908488606A8369AEA526D97B89E7432B9"
         grub_add_filed:

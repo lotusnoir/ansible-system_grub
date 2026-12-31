@@ -21,7 +21,7 @@
         content: |
           GRUB_TIMEOUT=5
           GRUB_ENABLE_BLSCFG=true
-          GRUB_CMDLINE_LINUX="rd.lvm.lv=vg/root crashkernel=auto"
+          GRUB_CMDLINE_LINUX="rd.lvm.lv=vg/root ip=192.0.2.1::192.0.2.254 crashkernel=auto ipmi=1"
         mode: '0644'
       when: ansible_facts.os_family == 'RedHat'
 

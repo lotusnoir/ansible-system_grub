@@ -7,11 +7,18 @@
   tasks:
     - name: Check the existing options are kept
       ansible.builtin.command:
-        argv: [grep, -cE, '^GRUB_ENABLE_BLSCFG=true|^GRUB_CMDLINE_LINUX="rd.lvm.lv=vg/root crashkernel=auto', /etc/default/grub]
+        argv: [grep, -cE, '^GRUB_ENABLE_BLSCFG=true|^GRUB_CMDLINE_LINUX="rd.lvm.lv=vg/root crashkernel=auto ipmi=1', /etc/default/grub]
       register: __kept
       changed_when: false
       failed_when: __kept.stdout != '2'
       when: ansible_facts.os_family == 'RedHat'
+
+    - name: Check the unwanted options are removed
+      ansible.builtin.command:
+        argv: [grep, -nE, '[" ]ip=', /etc/default/grub]
+      register: __removed
+      changed_when: false
+      failed_when: __removed.rc != 1
 
     - name: Check the default file
       ansible.builtin.command:

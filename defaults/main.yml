@@ -22,6 +22,10 @@ grub_cmdline_linux_default: []
   #  - "spec_store_bypass_disable=seccomp"
   #  - "spectre_v2=on"
 grub_cmdline_linux: []
+# Names of the options not to keep: neither from the running kernel, nor from the existing file
+grub_cmdline_remove: []
+  #  - "crashkernel"
+  #  - "ip"
 
 ### GRUB files
 # grub_superuser_name: "root"

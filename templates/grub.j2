@@ -5,6 +5,8 @@
 {% set boot = (__grub_running.content | default('') | b64decode).split() if redhat or (grub_cmdline_linux + grub_cmdline_linux_default) | length > 0 else [] %}
 {# Since EL9, crashkernel=auto does not exist any more: not kept #}
 {% set needed = 'net[.]ifnames=|biosdevname=|console=|ip=|ifname=|nameserver=|netroot=|rootflags=|boot=|fips=' ~ ('|rd[.]|resume=|crashkernel=' if redhat else '') ~ ('(?!auto)' if redhat and ansible_facts.distribution_major_version | int >= 9 else '') %}
+{# The options of grub_cmdline_linux and grub_cmdline_linux_default are not concerned #}
+{% set removed = '^(' ~ grub_cmdline_remove | map('regex_escape') | join('|') ~ ')(=|$)' if grub_cmdline_remove | length > 0 else '(?!)' %}
 {% set default = grub_default | string %}
 {% set new = {'GRUB_DEFAULT': default if default is match('^[\w.-]+$') else '"' ~ default ~ '"', 'GRUB_TIMEOUT': grub_timeout, 'GRUB_DISTRIBUTOR': grub_distributor} %}
 {% set ns = namespace(old=[], done=[], extra=[]) %}
@@ -14,12 +16,12 @@
 {% for key, options in [('GRUB_CMDLINE_LINUX_DEFAULT', grub_cmdline_linux_default), ('GRUB_CMDLINE_LINUX', grub_cmdline_linux)] %}
 {%   set line = lines | select('match', key ~ '=') | list | last | default('') %}
 {%   set current = (line | regex_replace('^[A-Z_]+=', '') | trim | regex_replace('^([\'"])(.*)\\1$', '\\2')).split() %}
-{%   set base = options if options | length > 0 else current %}
+{%   set base = options if options | length > 0 else current | reject('match', removed) | list %}
 {%   set ns.old = ns.old + base %}
 {%   if key == 'GRUB_CMDLINE_LINUX' %}
 {#     Without these options of the running system, it may not boot any more or lose its network #}
 {%     set names = ns.old | map('regex_replace', '=.*', '') | list %}
-{%     for option in boot | unique | select('match', needed) %}
+{%     for option in boot | unique | select('match', needed) | reject('match', removed) %}
 {%       if option not in ns.old and (option.startswith('rd.') or option.split('=')[0] not in names) %}
 {%         set ns.extra = ns.extra + [option] %}
 {%       endif %}

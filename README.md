@@ -74,6 +74,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 | `grub_distributor` | `` `( . /etc/os-release; echo ${NAME:-Ubuntu} ) 2>/dev/null \|\| echo Ubuntu` `` | Shell expression evaluated by `grub-mkconfig` to build menu titles (`GRUB_DISTRIBUTOR`). |
 | `grub_cmdline_linux_default` | `[]` | Parameters applied to normal boot entries only (`GRUB_CMDLINE_LINUX_DEFAULT`). They replace the existing ones. Empty: the existing ones are kept (`[""]` removes them). |
 | `grub_cmdline_linux` | `[]` | Parameters applied to all entries including recovery mode (`GRUB_CMDLINE_LINUX`). They replace the existing ones. Empty: the existing ones are kept. Kept minimal on purpose so `fsck.mode=force`/`mce=0` don't interfere with manual recovery. |
+| `grub_cmdline_remove` | `[]` | Names of the options not to keep, neither from the running kernel nor from the existing file (`crashkernel`, `ip`, ...). The options written in the two lists above are not concerned. |
 
 ### Boot loader password
 
@@ -103,7 +104,7 @@ See [variables](/defaults/main.yml) for the full list with raw defaults.
 
 > The lines of `/etc/default/grub` which do not match a variable of the role (`GRUB_ENABLE_BLSCFG`, `GRUB_TERMINAL`, ...) are kept.
 >
-> Some options of the running kernel are always kept in `GRUB_CMDLINE_LINUX`, a host may not boot or lose its network without them: `net.ifnames=`, `biosdevname=`, `console=`, `ip=`, `ifname=`, `nameserver=`, `netroot=`, `rootflags=`, `boot=`, `fips=`, and on the RedHat family `rd.*`, `resume=`, `crashkernel=` (except `crashkernel=auto` from RedHat 9, no longer supported by the kernel). To change one of them (except `rd.*`), put it in `grub_cmdline_linux`. On the Debian family, only when one of the two lists is set.
+> Some options of the running kernel are always kept in `GRUB_CMDLINE_LINUX`, a host may not boot or lose its network without them: `net.ifnames=`, `biosdevname=`, `console=`, `ip=`, `ifname=`, `nameserver=`, `netroot=`, `rootflags=`, `boot=`, `fips=`, and on the RedHat family `rd.*`, `resume=`, `crashkernel=` (except `crashkernel=auto` from RedHat 9, no longer supported by the kernel). To change one of them (except `rd.*`), put it in `grub_cmdline_linux`; to remove one, put its name in `grub_cmdline_remove`. On the Debian family, only when one of the two lists is set.
 >
 > Debian family: the files of `/etc/default/grub.d` win over `/etc/default/grub`. When one of them sets a variable of the role (cloud images), the role writes `/etc/default/grub.d/99-ansible.cfg`.
 >
